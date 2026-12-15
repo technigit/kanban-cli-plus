@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { boolFlag, intFlag, requirePositional, stringFlag, type Args } from '../args.js';
-import { boardRead, boardSaveCards, type Card, type Column } from '../api.js';
 import { resolveTarget } from '../config.js';
 import { CliError, EXIT, bold, dim, isJsonMode, print, printJson, printTable } from '../output.js';
 import { parseDue, resolveCard, resolveColumn, short } from '../resolve.js';
+import { getStore } from '../store/index.js';
+import type { Card, Column } from '../store/types.js';
 
 export async function ls(args: Args): Promise<void> {
   const target = resolveTarget(stringFlag(args, 'board'));
-  const data = await boardRead(target.id, target.password);
+  const data = await getStore(target.backend).boardRead(target.id, target.password);
   const filter = stringFlag(args, 'column');
   const columns = filter ? [resolveColumn(data.columns, filter)] : sortByPosition(data.columns);
   const showEmpty = boolFlag(args, 'all') || filter !== undefined;
@@ -41,7 +42,8 @@ export async function ls(args: Args): Promise<void> {
 export async function add(args: Args): Promise<void> {
   const target = resolveTarget(stringFlag(args, 'board'));
   const title = requirePositional(args, 1, 'title');
-  const data = await boardRead(target.id, target.password);
+  const store = getStore(target.backend);
+  const data = await store.boardRead(target.id, target.password);
   const columnName = stringFlag(args, 'column');
   const column = columnName ? resolveColumn(data.columns, columnName) : defaultColumn(data.columns);
   const due = stringFlag(args, 'due');
@@ -55,7 +57,7 @@ export async function add(args: Args): Promise<void> {
     due_date: due ? parseDue(due) : null,
     position: nextPosition(data.cards, column.id),
   };
-  await boardSaveCards(target.id, target.password, [card]);
+  await store.boardSaveCards(target.id, target.password, [card]);
 
   if (isJsonMode()) return printJson({ ok: true, card: { ...card, column: column.name } });
   print(`Added ${dim(short(card.id))} ${bold(title)} to ${column.name}.`);
@@ -65,7 +67,8 @@ export async function mv(args: Args): Promise<void> {
   const target = resolveTarget(stringFlag(args, 'board'));
   const cardRef = requirePositional(args, 1, 'card');
   const columnRef = requirePositional(args, 2, 'column');
-  const data = await boardRead(target.id, target.password);
+  const store = getStore(target.backend);
+  const data = await store.boardRead(target.id, target.password);
   const card = resolveCard(data.cards, cardRef);
   const column = resolveColumn(data.columns, columnRef);
   const index = intFlag(args, 'position');
@@ -78,7 +81,7 @@ export async function mv(args: Args): Promise<void> {
     destination.splice(Math.max(0, Math.min(index, destination.length)), 0, card);
     updates = destination.map((other, position) => ({ ...toRow(other), column_id: column.id, position }));
   }
-  await boardSaveCards(target.id, target.password, updates);
+  await store.boardSaveCards(target.id, target.password, updates);
 
   const moved = updates.find((update) => update.id === card.id)!;
   if (isJsonMode()) return printJson({ ok: true, card: { ...moved, column: column.name } });
@@ -88,7 +91,8 @@ export async function mv(args: Args): Promise<void> {
 export async function edit(args: Args): Promise<void> {
   const target = resolveTarget(stringFlag(args, 'board'));
   const cardRef = requirePositional(args, 1, 'card');
-  const data = await boardRead(target.id, target.password);
+  const store = getStore(target.backend);
+  const data = await store.boardRead(target.id, target.password);
   const card = resolveCard(data.cards, cardRef);
 
   const title = stringFlag(args, 'title');
@@ -106,7 +110,7 @@ export async function edit(args: Args): Promise<void> {
     color: color === undefined ? card.color : color || null,
     due_date: due === undefined ? card.due_date : due ? parseDue(due) : null,
   };
-  await boardSaveCards(target.id, target.password, [updated]);
+  await store.boardSaveCards(target.id, target.password, [updated]);
 
   const columnName = data.columns.find((column) => column.id === updated.column_id)?.name ?? null;
   if (isJsonMode()) return printJson({ ok: true, card: { ...updated, column: columnName } });
@@ -116,9 +120,10 @@ export async function edit(args: Args): Promise<void> {
 export async function rm(args: Args): Promise<void> {
   const target = resolveTarget(stringFlag(args, 'board'));
   const cardRef = requirePositional(args, 1, 'card');
-  const data = await boardRead(target.id, target.password);
+  const store = getStore(target.backend);
+  const data = await store.boardRead(target.id, target.password);
   const card = resolveCard(data.cards, cardRef);
-  await boardSaveCards(target.id, target.password, [], [card.id]);
+  await store.boardSaveCards(target.id, target.password, [], [card.id]);
 
   if (isJsonMode()) return printJson({ ok: true, id: card.id });
   print(`Deleted ${bold(card.title)}.`);

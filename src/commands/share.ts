@@ -1,18 +1,19 @@
 import { boolFlag, stringFlag, type Args } from '../args.js';
-import { boardRevokeViewToken, boardViewToken } from '../api.js';
-import { resolveTarget, shareUrl } from '../config.js';
+import { resolveTarget } from '../config.js';
 import { isJsonMode, print, printJson } from '../output.js';
+import { getStore } from '../store/index.js';
 
 export async function share(args: Args): Promise<void> {
   const target = resolveTarget(stringFlag(args, 'board'));
+  const store = getStore(target.backend);
 
   if (boolFlag(args, 'revoke')) {
-    await boardRevokeViewToken(target.id, target.password);
+    await store.boardRevokeViewToken(target.id, target.password);
     if (isJsonMode()) return printJson({ ok: true, revoked: true });
     return print('Share link revoked.');
   }
 
-  const token = await boardViewToken(target.id, target.password);
-  if (isJsonMode()) return printJson({ token, url: shareUrl(token) });
-  print(shareUrl(token));
+  const token = await store.boardViewToken(target.id, target.password);
+  if (isJsonMode()) return printJson({ token, url: store.shareLocation(token) });
+  print(store.shareLocation(token));
 }

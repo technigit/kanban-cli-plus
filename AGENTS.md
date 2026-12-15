@@ -14,6 +14,8 @@ kanban ls --json
 
 Both env vars override anything saved on disk, so an agent never needs `kanban login`, never writes to `~/.kanban`, and never hits a prompt. `--board <alias|uuid>` does the same per command.
 
+A board is served by the hosted Supabase backend or by a local SQLite file. Saved boards remember which one, so mixed setups just work; `KANBAN_BACKEND=local` (or `--local`) selects SQLite for new boards, and `--local`/`--remote` force it per command. Local boards are created with `kanban create ... --local`, store data in `~/.kanban/kanban.db` (override with `KANBAN_DB`), never expire unless `--days` is passed, and never make a network request — the update check is skipped for them. `kanban share` writes a JSON snapshot instead of minting a URL.
+
 If a board needs a password and none is supplied, the CLI exits `3` rather than prompting when stdin is not a TTY. `kanban delete` exits `2` rather than prompting when stdin is not a TTY and `--yes` is absent.
 
 ## Exit codes
@@ -32,28 +34,30 @@ Errors in `--json` mode print to **stderr**:
 {"error":{"code":"wrong_password","message":"Wrong password for this board. Pass --password or set KANBAN_PASSWORD."}}
 ```
 
-Codes you will see: `network`, `rpc_failed`, `rpc_status`, `usage`, `ambiguous`, `bad_date`, `no_board`, `not_found`, `card_not_found`, `column_not_found`, `wrong_password`, `password_required`, `confirm_required`, `cancelled`.
+Codes you will see: `network`, `rpc_failed`, `rpc_status`, `invalid_column`, `invalid_card`, `usage`, `ambiguous`, `bad_date`, `no_board`, `not_found`, `card_not_found`, `column_not_found`, `wrong_password`, `password_required`, `confirm_required`, `cancelled`.
 
 ## `--json` response shapes
 
 ```jsonc
 // kanban create <name>
-{"id":"<uuid>","name":"CLI smoke test","alias":"cli-smoke-test","url":"https://kanbanthing.com/board?id=<uuid>","columns":["Backlog","To Do","Doing","Done"]}
+{"id":"<uuid>","name":"CLI smoke test","alias":"cli-smoke-test","backend":"remote","url":"https://kanbanthing.com/board?id=<uuid>","columns":["Backlog","To Do","Doing","Done"]}
+// local boards: "backend":"local" and "url":"kanban://local/<uuid>"
 
 // kanban login <id|url>
-{"ok":true,"alias":"smoke","id":"<uuid>","name":"CLI smoke test","url":"https://kanbanthing.com/board?id=<uuid>"}
+{"ok":true,"alias":"smoke","id":"<uuid>","name":"CLI smoke test","backend":"remote","url":"https://kanbanthing.com/board?id=<uuid>"}
 
 // kanban boards
-{"boards":[{"alias":"smoke","id":"<uuid>","current":true,"hasPassword":false}],"current":"smoke"}
+{"boards":[{"alias":"smoke","id":"<uuid>","current":true,"backend":"remote","hasPassword":false}],"current":"smoke"}
 
 // kanban use <alias>              {"ok":true,"current":"smoke","id":"<uuid>"}
 // kanban logout [alias]           {"ok":true,"alias":"smoke"}
 
 // kanban board
-{"id":"<uuid>","name":"CLI smoke test","createdAt":"2026-08-02T15:12:32.827251+00:00",
+{"id":"<uuid>","name":"CLI smoke test","backend":"remote","createdAt":"2026-08-02T15:12:32.827251+00:00",
  "expiresAt":"2026-10-01T15:12:32.827251+00:00","requiresPassword":false,
  "url":"https://kanbanthing.com/board?id=<uuid>","cardCount":2,
  "columns":[{"id":"<uuid>","name":"Backlog","position":-1,"cardCount":0}]}
+// local boards have "expiresAt":null unless --days was passed
 
 // kanban ls [--column <name>] [--all]
 {"cards":[{"id":"<uuid>","column_id":"<uuid>","title":"Write the README","description":null,
@@ -71,6 +75,7 @@ Codes you will see: `network`, `rpc_failed`, `rpc_status`, `usage`, `ambiguous`,
 // kanban rename <name>            {"ok":true,"id":"<uuid>","name":"New name"}
 // kanban password --set|--remove  {"ok":true,"id":"<uuid>","requiresPassword":true}
 // kanban share                    {"token":"<uuid>","url":"https://kanbanthing.com/board?view=<uuid>"}
+//                                 {"token":"<uuid>","url":"/Users/you/.kanban/exports/<uuid>.json"}  (local)
 // kanban share --revoke           {"ok":true,"revoked":true}
 // kanban delete --yes             {"ok":true,"id":"<uuid>"}
 // kanban version                  {"version":"0.1.0"}
@@ -138,7 +143,9 @@ fi
 
 ## Notes
 
-- The update check is suppressed under `--json` and whenever stdout is not a TTY, so it can never corrupt parsed output. `KANBAN_NO_UPDATE_CHECK=1` disables it outright.
-- Boards expire (1–60 days, set at create time) and are then deleted. Do not use one as durable storage.
+- The update check is suppressed under `--json`, whenever stdout is not a TTY, and for local boards, so it can never corrupt parsed output. `KANBAN_NO_UPDATE_CHECK=1` disables it outright.
+- Hosted boards expire (1–60 days, set at create time) and are then deleted. Do not use one as durable storage. Local boards never expire unless you pass `--days`.
 - `kanban column rm` deletes the column's cards too.
 - The board id grants write access to anyone who holds it. Do not paste board ids into shared logs.
+- Local runs need Node 24+ and a writable `~/.kanban` (or `KANBAN_CONFIG_DIR`). The SQLite file is `kanban.db` there; back it up by copying it while no command is running.
+- Local boards are invisible to kanbanthing.com and to other machines. `kanban share` exports a JSON snapshot instead of a URL.

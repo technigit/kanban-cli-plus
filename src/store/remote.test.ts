@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { assertStatus, boardRead, boardSaveCards, rpc } from './api.js';
+import { boardRead, boardSaveCards, rpc } from './remote.js';
+import { assertStatus } from './types.js';
 
 function caught(run: () => unknown): unknown {
   try {

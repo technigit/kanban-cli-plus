@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readConfig, removeBoard, resolveTarget, saveBoard, slugify, uniqueAlias, writeConfig } from './config.js';
+import { backendForBoard, envBackend, newBoardBackend, setBackendOverride } from './config.js';
 
 function caught(run: () => unknown): unknown {
   try {
@@ -20,6 +21,8 @@ beforeEach(() => {
   process.env.KANBAN_CONFIG_DIR = dir;
   delete process.env.KANBAN_BOARD;
   delete process.env.KANBAN_PASSWORD;
+  delete process.env.KANBAN_BACKEND;
+  setBackendOverride(undefined);
 });
 
 afterEach(() => {
@@ -27,6 +30,8 @@ afterEach(() => {
   delete process.env.KANBAN_CONFIG_DIR;
   delete process.env.KANBAN_BOARD;
   delete process.env.KANBAN_PASSWORD;
+  delete process.env.KANBAN_BACKEND;
+  setBackendOverride(undefined);
 });
 
 const ID = '11111111-2222-3333-4444-555555555555';
@@ -58,7 +63,7 @@ describe('config file', () => {
 describe('resolveTarget', () => {
   it('falls back to the current board', () => {
     saveBoard('work', { id: ID, password: 'hunter2' });
-    expect(resolveTarget()).toEqual({ id: ID, password: 'hunter2', alias: 'work' });
+    expect(resolveTarget()).toEqual({ id: ID, password: 'hunter2', alias: 'work', backend: 'remote' });
   });
 
   it('prefers the flag over KANBAN_BOARD and current', () => {
@@ -71,7 +76,7 @@ describe('resolveTarget', () => {
 
   it('accepts a raw uuid that is not saved', () => {
     saveBoard('work', { id: ID });
-    expect(resolveTarget(OTHER)).toEqual({ id: OTHER, password: '', alias: undefined });
+    expect(resolveTarget(OTHER)).toEqual({ id: OTHER, password: '', alias: undefined, backend: 'remote' });
   });
 
   it('lets KANBAN_PASSWORD override the stored password', () => {
@@ -87,6 +92,51 @@ describe('resolveTarget', () => {
   it('errors with not found for an unknown alias', () => {
     saveBoard('work', { id: ID });
     expect(caught(() => resolveTarget('nope'))).toMatchObject({ exitCode: 4 });
+  });
+});
+
+describe('backends', () => {
+  it('defaults to the hosted backend', () => {
+    expect(envBackend()).toBe('remote');
+    expect(newBoardBackend()).toBe('remote');
+  });
+
+  it('reads KANBAN_BACKEND and rejects typos', () => {
+    process.env.KANBAN_BACKEND = 'local';
+    expect(envBackend()).toBe('local');
+    process.env.KANBAN_BACKEND = 'sqlite';
+    expect(caught(() => envBackend())).toMatchObject({ code: 'usage', exitCode: 2 });
+  });
+
+  it('lets --local override the environment for new boards', () => {
+    setBackendOverride('local');
+    process.env.KANBAN_BACKEND = 'remote';
+    expect(newBoardBackend()).toBe('local');
+  });
+
+  it('remembers the backend on a saved board', () => {
+    saveBoard('notes', { id: ID, backend: 'local' });
+    expect(resolveTarget().backend).toBe('local');
+    expect(backendForBoard(ID)).toBe('local');
+  });
+
+  it('treats a saved board without a backend as remote, even when KANBAN_BACKEND=local', () => {
+    saveBoard('legacy', { id: ID });
+    process.env.KANBAN_BACKEND = 'local';
+    expect(resolveTarget().backend).toBe('remote');
+    expect(backendForBoard(ID)).toBe('remote');
+  });
+
+  it('uses KANBAN_BACKEND for an unsaved uuid', () => {
+    process.env.KANBAN_BACKEND = 'local';
+    expect(resolveTarget(OTHER).backend).toBe('local');
+    expect(backendForBoard(OTHER)).toBe('local');
+  });
+
+  it('lets --remote override a saved local entry', () => {
+    saveBoard('notes', { id: ID, backend: 'local' });
+    setBackendOverride('remote');
+    expect(resolveTarget().backend).toBe('remote');
   });
 });
 

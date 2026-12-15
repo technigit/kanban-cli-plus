@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Card, Column } from './api.js';
+import type { Card, Column } from './store/types.js';
 import { parseDue, resolveCard, resolveColumn } from './resolve.js';
 
 function caught(run: () => unknown): unknown {

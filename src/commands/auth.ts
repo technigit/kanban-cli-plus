@@ -1,17 +1,8 @@
 import { requirePositional, stringFlag, type Args } from '../args.js';
-import { assertStatus, boardCheckPassword, boardRead, boardRequiresPassword } from '../api.js';
-import {
-  isUuid,
-  readConfig,
-  removeBoard,
-  saveBoard,
-  slugify,
-  uniqueAlias,
-  writeConfig,
-  boardUrl,
-} from '../config.js';
+import { backendForBoard, boardUrl, isUuid, readConfig, removeBoard, saveBoard, slugify, uniqueAlias, writeConfig } from '../config.js';
 import { CliError, EXIT, bold, dim, isJsonMode, print, printJson, printTable } from '../output.js';
 import { promptHidden } from '../prompt.js';
+import { assertStatus, getStore } from '../store/index.js';
 
 const UUID_ANYWHERE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
@@ -25,8 +16,10 @@ export function extractBoardId(input: string): string {
 
 export async function login(args: Args): Promise<void> {
   const id = extractBoardId(requirePositional(args, 1, 'board-id|board-url'));
+  const backend = backendForBoard(id);
+  const store = getStore(backend);
 
-  const requiresPassword = await boardRequiresPassword(id);
+  const requiresPassword = await store.boardRequiresPassword(id);
   if (requiresPassword === null) throw new CliError('not_found', `No board with id ${id}.`, EXIT.notFound);
 
   let password = stringFlag(args, 'password') ?? process.env.KANBAN_PASSWORD ?? '';
@@ -41,14 +34,14 @@ export async function login(args: Args): Promise<void> {
     password = await promptHidden('Board password: ');
   }
 
-  assertStatus(await boardCheckPassword(id, password));
-  const { board } = await boardRead(id, password);
+  assertStatus(await store.boardCheckPassword(id, password));
+  const { board } = await store.boardRead(id, password);
 
   const config = readConfig();
   const alias = stringFlag(args, 'alias') ?? uniqueAlias(slugify(board.name), config.boards);
-  saveBoard(alias, requiresPassword ? { id, password } : { id });
+  saveBoard(alias, requiresPassword ? { id, password, backend } : { id, backend });
 
-  if (isJsonMode()) return printJson({ ok: true, alias, id, name: board.name, url: boardUrl(id) });
+  if (isJsonMode()) return printJson({ ok: true, alias, id, name: board.name, backend, url: boardUrl(id, backend) });
   print(`Logged in to ${bold(board.name)} as '${alias}'.`);
 }
 
@@ -68,6 +61,7 @@ export async function boards(): Promise<void> {
     alias,
     id: entry.id,
     current: alias === config.current,
+    backend: entry.backend ?? 'remote',
     hasPassword: entry.password !== undefined,
   }));
 
@@ -78,6 +72,7 @@ export async function boards(): Promise<void> {
       entry.current ? '*' : ' ',
       entry.alias,
       dim(entry.id),
+      dim(entry.backend),
       entry.hasPassword ? dim('password') : '',
     ]),
   );

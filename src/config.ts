@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { CliError, EXIT } from './output.js';
+import type { Backend } from './store/types.js';
 
 export const SUPABASE_URL = process.env.KANBAN_SUPABASE_URL ?? 'https://cindvhajjvqrlznnchru.supabase.co';
 export const SUPABASE_ANON_KEY =
@@ -10,9 +11,38 @@ export const SUPABASE_ANON_KEY =
 
 export const WEB_URL = 'https://kanbanthing.com';
 
-export type BoardEntry = { id: string; password?: string };
+/** A saved board. `backend` is absent on entries written before local boards existed, which means remote. */
+export type BoardEntry = { id: string; password?: string; backend?: Backend };
 export type Config = { current?: string; boards: Record<string, BoardEntry> };
-export type Target = { id: string; password: string; alias?: string };
+export type Target = { id: string; password: string; alias?: string; backend: Backend };
+
+let backendOverride: Backend | undefined;
+
+/** Set from the global --local / --remote flags. */
+export function setBackendOverride(backend: Backend | undefined): void {
+  backendOverride = backend;
+}
+
+/** The backend KANBAN_BACKEND asks for, defaulting to the hosted server. */
+export function envBackend(): Backend {
+  const raw = process.env.KANBAN_BACKEND?.trim().toLowerCase();
+  if (!raw) return 'remote';
+  if (raw === 'local' || raw === 'remote') return raw;
+  throw new CliError('usage', `KANBAN_BACKEND must be 'local' or 'remote', not '${raw}'.`, EXIT.usage);
+}
+
+/** The backend a new `create` should use: flag, then env, then remote. */
+export function newBoardBackend(): Backend {
+  return backendOverride ?? envBackend();
+}
+
+/** The backend an existing id should use: flag, then the saved entry, then env. */
+export function backendForBoard(id: string): Backend {
+  if (backendOverride) return backendOverride;
+  const saved = Object.values(readConfig().boards).find((entry) => entry.id === id);
+  if (saved) return saved.backend ?? 'remote';
+  return envBackend();
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -77,7 +107,14 @@ export function resolveTarget(boardFlag?: string): Target {
   }
 
   const saved = config.boards[ref];
-  if (saved) return { id: saved.id, password: process.env.KANBAN_PASSWORD ?? saved.password ?? '', alias: ref };
+  if (saved) {
+    return {
+      id: saved.id,
+      password: process.env.KANBAN_PASSWORD ?? saved.password ?? '',
+      alias: ref,
+      backend: backendOverride ?? saved.backend ?? 'remote',
+    };
+  }
 
   if (isUuid(ref)) {
     const byId = Object.entries(config.boards).find(([, entry]) => entry.id === ref);
@@ -85,6 +122,7 @@ export function resolveTarget(boardFlag?: string): Target {
       id: ref,
       password: process.env.KANBAN_PASSWORD ?? byId?.[1].password ?? '',
       alias: byId?.[0],
+      backend: backendOverride ?? byId?.[1].backend ?? envBackend(),
     };
   }
 
@@ -108,8 +146,8 @@ export function uniqueAlias(base: string, taken: Record<string, unknown>): strin
   }
 }
 
-export function boardUrl(id: string): string {
-  return `${WEB_URL}/board?id=${id}`;
+export function boardUrl(id: string, backend: Backend = 'remote'): string {
+  return backend === 'local' ? `kanban://local/${id}` : `${WEB_URL}/board?id=${id}`;
 }
 
 export function shareUrl(token: string): string {

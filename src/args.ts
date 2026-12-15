@@ -2,7 +2,19 @@ import { CliError, EXIT } from './output.js';
 
 export type Args = { positional: string[]; flags: Record<string, string | boolean> };
 
-const BOOLEAN_FLAGS = new Set(['json', 'no-color', 'help', 'version', 'all', 'yes', 'revoke', 'remove']);
+const BOOLEAN_FLAGS = new Set([
+  'json',
+  'no-color',
+  'help',
+  'version',
+  'all',
+  'yes',
+  'revoke',
+  'remove',
+  'local',
+  'remote',
+  'no-expiry',
+]);
 
 /** Splits argv into positionals and flags; `--flag=value`, `--flag value` and bare booleans are supported. */
 export function parseArgs(argv: string[]): Args {

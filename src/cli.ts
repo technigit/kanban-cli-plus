@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { parseArgs, type Args } from './args.js';
+import { boolFlag } from './args.js';
+import { setBackendOverride } from './config.js';
 import { CliError, EXIT, bold, configureOutput, dim, isJsonMode, print, printJson, warn } from './output.js';
+import { activeBackend, setActiveBackend } from './store/index.js';
 import { notifyIfOutdated } from './update.js';
 import { boards, login, logout, use } from './commands/auth.js';
 import { board, create, password, remove, rename } from './commands/board.js';
@@ -25,8 +28,8 @@ const COMMANDS: Record<string, Command> = {
   use: { run: use, usage: 'use <alias>', summary: 'Make a saved board the current one.' },
   create: {
     run: create,
-    usage: 'create <name> [--columns "To Do,Doing,Done"] [--days 60] [--password <pw>] [--alias <name>]',
-    summary: 'Create a board and save it. Boards expire after --days (1-60).',
+    usage: 'create <name> [--columns "To Do,Doing,Done"] [--days 60|--no-expiry] [--password <pw>] [--alias <name>]',
+    summary: 'Create a board and save it. Hosted boards expire after --days (1-60); local boards never expire unless --days is set.',
   },
   board: { run: board, usage: 'board', summary: 'Show the current board: name, expiry, columns and card counts.' },
   ls: {
@@ -86,11 +89,13 @@ async function help(args: Args): Promise<void> {
   print(bold('Global flags'));
   print('  --json              print one JSON object to stdout and nothing else');
   print('  --board <ref>       target a saved alias or a board uuid');
+  print('  --local, --remote   force the local SQLite or the hosted backend');
   print('  --no-color          disable ANSI colour');
   print('  --help, --version');
   print();
   print(bold('Environment'));
   print('  KANBAN_BOARD, KANBAN_PASSWORD, KANBAN_CONFIG_DIR, KANBAN_NO_UPDATE_CHECK');
+  print('  KANBAN_BACKEND=local|remote, KANBAN_DB (local database path)');
   print('  KANBAN_SUPABASE_URL, KANBAN_SUPABASE_ANON_KEY (self-hosting)');
   print();
   print(dim('Docs: https://github.com/tronschell/kanban-cli'));
@@ -101,6 +106,9 @@ async function main(): Promise<void> {
   configureOutput(argv.includes('--json'), argv.includes('--no-color'));
 
   const args = parseArgs(argv);
+  const forced = backendFlag(args);
+  setBackendOverride(forced);
+  if (forced) setActiveBackend(forced);
   const name = args.positional[0];
 
   if (!name) return args.flags.version === true ? version() : help(args);
@@ -112,9 +120,16 @@ async function main(): Promise<void> {
   await command.run(args);
 }
 
+function backendFlag(args: Args): 'local' | 'remote' | undefined {
+  const local = boolFlag(args, 'local');
+  const remote = boolFlag(args, 'remote');
+  if (local && remote) throw new CliError('usage', 'Pass either --local or --remote, not both.', EXIT.usage);
+  return local ? 'local' : remote ? 'remote' : undefined;
+}
+
 try {
   await main();
-  await notifyIfOutdated(VERSION);
+  await notifyIfOutdated(VERSION, activeBackend());
 } catch (thrown) {
   const error =
     thrown instanceof CliError

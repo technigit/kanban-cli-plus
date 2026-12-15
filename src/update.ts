@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { configDir } from './config.js';
 import { dim, isJsonMode, warn } from './output.js';
+import type { Backend } from './store/types.js';
 
 const ENDPOINT = 'https://kanbanthing.com/api/cli/version';
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -23,8 +24,9 @@ export function compareVersions(a: string, b: string): number {
 }
 
 /** Prints an update notice to stderr at most once per day; never throws and never blocks the command. */
-export async function notifyIfOutdated(current: string): Promise<void> {
-  if (isJsonMode() || !process.stdout.isTTY || process.env.KANBAN_NO_UPDATE_CHECK === '1') return;
+export async function notifyIfOutdated(current: string, backend: Backend = 'remote'): Promise<void> {
+  const envLocal = process.env.KANBAN_BACKEND?.trim().toLowerCase() === 'local';
+  if (backend === 'local' || envLocal || isJsonMode() || !process.stdout.isTTY || process.env.KANBAN_NO_UPDATE_CHECK === '1') return;
   try {
     const release = await loadRelease(current);
     if (!release) return;

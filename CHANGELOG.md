@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Local boards: `KANBAN_BACKEND=local`, `--local`, or `--remote` switch between the hosted Supabase backend and a local SQLite file (`~/.kanban/kanban.db`, or `KANBAN_DB`). Every command works the same way against both.
+- Each saved board remembers its backend, so local and hosted boards can be mixed in one `~/.kanban/config.json`. Existing entries keep working and stay remote.
+- Local boards never expire unless `--days` is passed; `--no-expiry` makes that explicit. Passwords are hashed with scrypt inside the database.
+- Local `share` writes a read-only JSON snapshot to `~/.kanban/exports/<token>.json` instead of minting a URL; `--revoke` deletes it.
+- `backend` is now reported by `create`, `login`, `boards` and `board`, and local URLs print as `kanban://local/<uuid>`.
+- Local runs skip the update check, so they never touch the network.
+- New `KANBAN_DB` and `KANBAN_BACKEND` environment variables.
+- Requires Node 24+ (built-in `node:sqlite`).
+
 ## 0.1.0
 
 First release.

@@ -2,7 +2,7 @@
 
 Drive a [KanbanThing](https://www.kanbanthing.com) board from your terminal — for humans, and for AI agents that need a shared task board.
 
-Zero runtime dependencies. It talks straight to the product's existing Postgres RPC endpoints over `fetch`.
+Zero runtime dependencies. Boards can live on the hosted Supabase backend (the default) or in a local SQLite file that never touches the network.
 
 ## Install
 
@@ -11,7 +11,7 @@ npm i -g kanbanthing     # installs the `kanban` binary
 npx kanbanthing board    # or run it without installing
 ```
 
-Requires Node 20 or newer.
+Requires Node 24 or newer (for the built-in `node:sqlite` module).
 
 To work on the CLI itself:
 
@@ -38,6 +38,15 @@ kanban share
 kanban login https://kanbanthing.com/board?id=<uuid>
 ```
 
+To keep everything on your own machine instead:
+
+```sh
+export KANBAN_BACKEND=local        # or pass --local to any command
+kanban create "Notes" --columns "To Do,Doing,Done"
+```
+
+That board lives in `~/.kanban/kanban.db` and never makes a network request. See [Local boards](#local-boards).
+
 ## Commands
 
 | Command | What it does |
@@ -46,7 +55,7 @@ kanban login https://kanbanthing.com/board?id=<uuid>
 | `kanban logout [alias]` | Forget a saved board (defaults to the current one). |
 | `kanban boards` | List saved boards; `*` marks the current one. |
 | `kanban use <alias>` | Make a saved board current. |
-| `kanban create <name> [--columns "To Do,Doing,Done"] [--days 60] [--password <pw>] [--alias <name>]` | Create a board and save it. |
+| `kanban create <name> [--columns "To Do,Doing,Done"] [--days 60\|--no-expiry] [--password <pw>] [--alias <name>]` | Create a board and save it. |
 | `kanban board` | Show name, expiry, columns and card counts. |
 | `kanban ls [--column <name>] [--all]` | List cards grouped by column. `--all` also shows empty columns. |
 | `kanban add <title> [--column <name>] [--desc <text>] [--due <date>] [--color <hex>]` | Append a card. |
@@ -59,12 +68,12 @@ kanban login https://kanbanthing.com/board?id=<uuid>
 | `kanban column rm <name>` | Delete a column **and its cards**. |
 | `kanban rename <name>` | Rename the board. |
 | `kanban password [--set <pw>] [--remove]` | Set or remove the board password. |
-| `kanban share [--revoke]` | Print or rotate the read-only share link. |
+| `kanban share [--revoke]` | Print or rotate the read-only share link (a JSON export for local boards). |
 | `kanban delete [--yes]` | Permanently delete the board. |
 | `kanban version` | Print the installed version. |
 | `kanban help [command]` | Help, overall or for one command. |
 
-Global flags: `--json`, `--board <alias|uuid>`, `--no-color`, `--help`, `--version`.
+Global flags: `--json`, `--board <alias|uuid>`, `--local`, `--remote`, `--no-color`, `--help`, `--version`.
 
 ### Referring to things
 
@@ -81,6 +90,36 @@ Global flags: `--json`, `--board <alias|uuid>`, `--no-color`, `--help`, `--versi
 
 `KANBAN_PASSWORD` overrides the stored password for that run.
 
+Each saved board remembers its backend, so local and hosted boards can be mixed freely. The backend is picked like this:
+
+1. `--local` / `--remote` on the command line
+2. the `backend` field of the saved board
+3. `KANBAN_BACKEND`
+4. `remote`
+
+Boards saved before local support existed have no `backend` field and stay remote.
+
+## Local boards
+
+`KANBAN_BACKEND=local` (or `--local`) makes `create` and `login` use SQLite instead of Supabase. Everything else works unchanged:
+
+```sh
+kanban create "Notes" --columns "To Do,Doing,Done"   # --local implied by the env var
+kanban add "Buy milk"
+kanban ls --json
+kanban share                                          # writes a JSON snapshot, prints its path
+```
+
+- **Storage**: one file, `~/.kanban/kanban.db` by default (`KANBAN_DB` or `KANBAN_CONFIG_DIR` move it). WAL mode, foreign keys on, directory `0700`, file `0600`.
+- **No expiry**: local boards never expire unless you pass `--days N`. `--no-expiry` is the explicit form.
+- **Passwords** are hashed with scrypt and a per-board salt inside the database; the plaintext is never stored there. The CLI still keeps the password in `config.json` so it can re-send it, exactly as it does for hosted boards.
+- **URLs** print as `kanban://local/<uuid>` because there is no server to open them on.
+- **Sharing**: with no server there is no share link. `kanban share` writes a read-only JSON snapshot to `~/.kanban/exports/<token>.json` and prints the path; `kanban share --revoke` deletes it.
+- **Offline**: local runs skip the update check, so no request leaves the machine.
+- **Backup**: copy `kanban.db` while no command is running (or use `sqlite3 kanban.db ".backup backup.db"`).
+
+Local and hosted boards are separate worlds — a local uuid does not exist on kanbanthing.com, and a hosted uuid cannot be opened from `kanban.db`.
+
 ## Environment variables
 
 | Variable | Purpose |
@@ -89,6 +128,8 @@ Global flags: `--json`, `--board <alias|uuid>`, `--no-color`, `--help`, `--versi
 | `KANBAN_PASSWORD` | Board password, overriding the stored one. Useful in CI. |
 | `KANBAN_CONFIG_DIR` | Where credentials live. Default `~/.kanban`. |
 | `KANBAN_NO_UPDATE_CHECK` | Set to `1` to disable the update check entirely. |
+| `KANBAN_BACKEND` | `remote` (default) or `local` for boards created or logged in from now on. |
+| `KANBAN_DB` | Path to the local SQLite file. Default `~/.kanban/kanban.db`. |
 | `NO_COLOR` | Standard opt-out; disables ANSI colour. |
 | `KANBAN_SUPABASE_URL` | Point the CLI at your own Supabase project. |
 | `KANBAN_SUPABASE_ANON_KEY` | Anon key for that project. |
@@ -118,11 +159,12 @@ See [AGENTS.md](AGENTS.md) for the response shapes and non-interactive recipes.
 Read this before putting anything sensitive on a board.
 
 - **The board id is the capability.** KanbanThing has no user accounts. Anyone holding a board's uuid can read and write it unless the board has a password. Treat board ids like secrets.
-- **A board password is checked server-side against a bcrypt hash**, which means the client must send the plaintext on every call. The CLI therefore stores your password **in plaintext** in `~/.kanban/config.json` — the same tradeoff the web app makes with `localStorage`. If that is not acceptable, omit `--password`, leave nothing stored, and pass `KANBAN_PASSWORD` per invocation instead.
+- **A board password is checked against a hash server-side** on hosted boards (bcrypt) and locally (scrypt), which means the client must send the plaintext on every call. The CLI therefore stores your password **in plaintext** in `~/.kanban/config.json` — the same tradeoff the web app makes with `localStorage`. If that is not acceptable, omit `--password`, leave nothing stored, and pass `KANBAN_PASSWORD` per invocation instead.
 - The config directory is created with mode `0o700` and the file with `0o600`. Those modes are no-ops on Windows; on Windows the file is protected only by your user profile's ACL.
+- The local database is created with mode `0o600` in the same directory. Anyone who can read the file can read every local board.
 - The CLI never prints your stored password or the Supabase anon key. The anon key is public by design — it already ships to every browser that loads the site.
-- `kanban share` mints a **read-only** token. Anyone with that link can read the board but cannot change it. `kanban share --revoke` invalidates it.
-- Boards expire automatically (`--days`, 1–60, clamped server-side) and are deleted after expiry.
+- `kanban share` mints a **read-only** token. Anyone with that link can read the board but cannot change it. `kanban share --revoke` invalidates it. Locally the "link" is a snapshot file with the same shape.
+- Hosted boards expire automatically (`--days`, 1–60, clamped server-side) and are deleted after expiry. Local boards never expire unless you ask them to.
 
 ## Update check
 
@@ -130,7 +172,7 @@ After a successful command the CLI may fetch `https://kanbanthing.com/api/cli/ve
 
 The request sends only your installed version number — no board ids, no board contents, no identifiers.
 
-It is skipped entirely when `--json` is set, when stdout is not a TTY (so scripts and agents never see it), or when `KANBAN_NO_UPDATE_CHECK=1`.
+It is skipped entirely when `--json` is set, when stdout is not a TTY (so scripts and agents never see it), when the board is local, or when `KANBAN_NO_UPDATE_CHECK=1`.
 
 **The CLI never updates itself.** It only tells you a newer version exists; npm is the delivery channel. Run `npm i -g kanbanthing` yourself.
 
@@ -143,9 +185,14 @@ export KANBAN_SUPABASE_URL="https://yourproject.supabase.co"
 export KANBAN_SUPABASE_ANON_KEY="your-anon-key"
 ```
 
+That is for hosted-style boards shared with the web app. For a purely local board, set `KANBAN_BACKEND=local` instead — no project, key or network needed.
+
 ## Development
 
+Node 24 is required. The repo ships an `.nvmrc` (`24`), so with nvm:
+
 ```sh
+nvm use            # picks up .nvmrc
 npm install
 npm run build      # tsc -> dist/
 npm run typecheck

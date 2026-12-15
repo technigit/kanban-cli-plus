@@ -1,4 +1,4 @@
-import type { Card, Column } from './api.js';
+import type { Card, Column } from './store/types.js';
 import { CliError, EXIT } from './output.js';
 
 /** Finds a card by full uuid, uuid prefix (4+ chars) or exact case-insensitive title. */
