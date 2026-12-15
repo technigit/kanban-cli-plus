@@ -1,4 +1,4 @@
-import { CliError, EXIT } from './output.js';
+import { CliError, EXIT, dim, warn } from './output.js';
 
 export type Args = { positional: string[]; flags: Record<string, string | boolean> };
 
@@ -14,6 +14,8 @@ const BOOLEAN_FLAGS = new Set([
   'local',
   'remote',
   'no-expiry',
+  'title-only',
+  'desc-only',
 ]);
 
 /** Splits argv into positionals and flags; `--flag=value`, `--flag value` and bare booleans are supported. */
@@ -84,4 +86,9 @@ export function requirePositional(args: Args, index: number, name: string): stri
   const value = args.positional[index];
   if (value === undefined || value === '') throw new CliError('usage', `Missing <${name}>.`, EXIT.usage);
   return value;
+}
+
+export function warnExtraPositionals(args: Args, maxIndex: number): void {
+  const extra = args.positional.slice(maxIndex + 1).filter((value) => value !== '');
+  if (extra.length > 0) warn(dim(`Ignoring extra input '${extra.join(' ')}'.`));
 }

@@ -1,4 +1,4 @@
-import { requirePositional, stringFlag, type Args } from '../args.js';
+import { requirePositional, stringFlag, warnExtraPositionals, type Args } from '../args.js';
 import { backendForBoard, boardUrl, isUuid, readConfig, removeBoard, saveBoard, slugify, uniqueAlias, writeConfig } from '../config.js';
 import { CliError, EXIT, bold, dim, isJsonMode, print, printJson, printTable } from '../output.js';
 import { promptHidden } from '../prompt.js';
@@ -16,6 +16,7 @@ export function extractBoardId(input: string): string {
 
 export async function login(args: Args): Promise<void> {
   const id = extractBoardId(requirePositional(args, 1, 'board-id|board-url'));
+  warnExtraPositionals(args, 1);
   const backend = backendForBoard(id);
   const store = getStore(backend);
 
@@ -48,6 +49,7 @@ export async function login(args: Args): Promise<void> {
 export async function logout(args: Args): Promise<void> {
   const config = readConfig();
   const alias = args.positional[1] ?? config.current;
+  warnExtraPositionals(args, 1);
   if (!alias) throw new CliError('no_board', 'No saved boards.', EXIT.notFound);
   removeBoard(alias);
 
@@ -55,7 +57,8 @@ export async function logout(args: Args): Promise<void> {
   print(`Removed '${alias}'.`);
 }
 
-export async function boards(): Promise<void> {
+export async function boards(args: Args): Promise<void> {
+  warnExtraPositionals(args, 0);
   const config = readConfig();
   const entries = Object.entries(config.boards).map(([alias, entry]) => ({
     alias,
@@ -80,6 +83,7 @@ export async function boards(): Promise<void> {
 
 export async function use(args: Args): Promise<void> {
   const alias = requirePositional(args, 1, 'alias');
+  warnExtraPositionals(args, 1);
   const config = readConfig();
   if (!config.boards[alias]) throw new CliError('not_found', `No saved board aliased '${alias}'.`, EXIT.notFound);
   config.current = alias;

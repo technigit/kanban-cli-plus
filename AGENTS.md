@@ -59,7 +59,7 @@ Codes you will see: `network`, `rpc_failed`, `rpc_status`, `invalid_column`, `in
  "columns":[{"id":"<uuid>","name":"Backlog","position":-1,"cardCount":0}]}
 // local boards have "expiresAt":null unless --days was passed
 
-// kanban ls [--column <name>] [--all]
+// kanban ls [--column <name>] [--match <text>] [--title-only|--desc-only] [--color <name|hex>] [--all]
 {"cards":[{"id":"<uuid>","column_id":"<uuid>","title":"Write the README","description":null,
            "color":null,"due_date":"2026-08-05T00:00:00+00:00","position":0,
            "created_at":"2026-08-02T15:12:51.655568+00:00","column":"To Do"}]}
@@ -69,6 +69,7 @@ Codes you will see: `network`, `rpc_failed`, `rpc_status`, `invalid_column`, `in
                    "color":"#ff8800","due_date":null,"position":0,"column":"Done"}}
 
 // kanban rm <card>                {"ok":true,"id":"<uuid>"}
+// kanban show <card>              {"card":{"id":"<uuid>","column_id":"<uuid>","title":"Write the README","description":null,"color":null,"due_date":null,"position":0,"created_at":"...","column":"To Do"}}
 // kanban columns                  {"columns":[{"id":"<uuid>","name":"To Do","position":0,"cardCount":1}]}
 // kanban column add|rename        {"ok":true,"column":{"id":"<uuid>","name":"In Review","position":1}}
 // kanban column rm <name>         {"ok":true,"id":"<uuid>"}

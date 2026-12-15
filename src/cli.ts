@@ -8,7 +8,7 @@ import { activeBackend, setActiveBackend } from './store/index.js';
 import { notifyIfOutdated } from './update.js';
 import { boards, login, logout, use } from './commands/auth.js';
 import { board, create, password, remove, rename } from './commands/board.js';
-import { add, edit, ls, mv, rm } from './commands/cards.js';
+import { add, edit, ls, mv, rm, show } from './commands/cards.js';
 import { column, columns } from './commands/columns.js';
 import { share } from './commands/share.js';
 
@@ -34,9 +34,10 @@ const COMMANDS: Record<string, Command> = {
   board: { run: board, usage: 'board', summary: 'Show the current board: name, expiry, columns and card counts.' },
   ls: {
     run: ls,
-    usage: 'ls [--column <name>] [--all]',
-    summary: 'List cards grouped by column. --all also shows empty columns.',
+    usage: 'ls [--column <name>] [--match <text>] [--title-only|--desc-only] [--color <name|hex>] [--all]',
+    summary: 'List cards grouped by column. Filters by text/color; --all also shows empty columns.',
   },
+  show: { run: show, usage: 'show <card>', summary: 'Show full details for one card.' },
   add: {
     run: add,
     usage: 'add <title> [--column <name>] [--desc <text>] [--due <date>] [--color <hex>]',
@@ -63,21 +64,26 @@ const COMMANDS: Record<string, Command> = {
   help: { run: help, usage: 'help [command]', summary: 'Show this help, or help for one command.' },
 };
 
-async function version(): Promise<void> {
+async function version(args: Args): Promise<void> {
+  const { warnExtraPositionals } = await import('./args.js');
+  warnExtraPositionals(args, 0);
   if (isJsonMode()) return printJson({ version: VERSION });
   print(VERSION);
 }
 
 async function help(args: Args): Promise<void> {
+  const { warnExtraPositionals } = await import('./args.js');
   const name = args.positional[1];
   if (name) {
     const command = COMMANDS[name];
     if (!command) throw new CliError('usage', `Unknown command '${name}'.`, EXIT.usage);
+    warnExtraPositionals(args, 1);
     print(`Usage: kbplus ${command.usage}`);
     print();
     print(`  ${command.summary}`);
     return;
   }
+  warnExtraPositionals(args, 0);
 
   print('kbplus - drive a KanbanThing board from the terminal');
   print();
@@ -111,7 +117,7 @@ async function main(): Promise<void> {
   if (forced) setActiveBackend(forced);
   const name = args.positional[0];
 
-  if (!name) return args.flags.version === true ? version() : help(args);
+  if (!name) return args.flags.version === true ? version(args) : help(args);
 
   const command = COMMANDS[name];
   if (!command) throw new CliError('usage', `Unknown command '${name}'. Run \`kbplus help\`.`, EXIT.usage);

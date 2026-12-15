@@ -1,9 +1,10 @@
-import { boolFlag, stringFlag, type Args } from '../args.js';
+import { boolFlag, stringFlag, warnExtraPositionals, type Args } from '../args.js';
 import { resolveTarget } from '../config.js';
 import { isJsonMode, print, printJson } from '../output.js';
 import { getStore } from '../store/index.js';
 
 export async function share(args: Args): Promise<void> {
+  warnExtraPositionals(args, 0);
   const target = resolveTarget(stringFlag(args, 'board'));
   const store = getStore(target.backend);
 

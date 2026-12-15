@@ -1,4 +1,4 @@
-import { boolFlag, intFlag, requirePositional, stringFlag, type Args } from '../args.js';
+import { boolFlag, intFlag, requirePositional, stringFlag, warnExtraPositionals, type Args } from '../args.js';
 import {
   boardUrl,
   newBoardBackend,
@@ -15,6 +15,7 @@ import { getStore } from '../store/index.js';
 
 export async function create(args: Args): Promise<void> {
   const name = requirePositional(args, 1, 'name');
+  warnExtraPositionals(args, 1);
   const extraColumns = (stringFlag(args, 'columns') ?? '')
     .split(',')
     .map((column) => column.trim())
@@ -61,6 +62,7 @@ function resolveDays(args: Args, backend: 'local' | 'remote'): number {
 }
 
 export async function board(args: Args): Promise<void> {
+  warnExtraPositionals(args, 0);
   const target = resolveTarget(stringFlag(args, 'board'));
   const data = await getStore(target.backend).boardRead(target.id, target.password);
   const counts = new Map(data.columns.map((column) => [column.id, 0]));
@@ -98,6 +100,7 @@ export async function board(args: Args): Promise<void> {
 export async function rename(args: Args): Promise<void> {
   const target = resolveTarget(stringFlag(args, 'board'));
   const name = requirePositional(args, 1, 'name');
+  warnExtraPositionals(args, 1);
   await getStore(target.backend).boardRename(target.id, target.password, name);
 
   if (isJsonMode()) return printJson({ ok: true, id: target.id, name });
@@ -105,6 +108,7 @@ export async function rename(args: Args): Promise<void> {
 }
 
 export async function password(args: Args): Promise<void> {
+  warnExtraPositionals(args, 0);
   const target = resolveTarget(stringFlag(args, 'board'));
   const remove = boolFlag(args, 'remove');
   const set = stringFlag(args, 'set');
@@ -132,6 +136,7 @@ export async function password(args: Args): Promise<void> {
 }
 
 export async function remove(args: Args): Promise<void> {
+  warnExtraPositionals(args, 0);
   const target = resolveTarget(stringFlag(args, 'board'));
   const store = getStore(target.backend);
   if (!boolFlag(args, 'yes')) {

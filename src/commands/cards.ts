@@ -1,31 +1,75 @@
 import { randomUUID } from 'node:crypto';
-import { boolFlag, intFlag, requirePositional, stringFlag, type Args } from '../args.js';
+import { boolFlag, intFlag, requirePositional, stringFlag, warnExtraPositionals, type Args } from '../args.js';
 import { resolveTarget } from '../config.js';
-import { CliError, EXIT, bold, dim, isJsonMode, print, printJson, printTable } from '../output.js';
+import {
+  CliError,
+  EXIT,
+  bold,
+  dim,
+  isJsonMode,
+  paint,
+  resolveColor,
+  colorQueryBucket,
+  colorBucketName,
+  print,
+  printJson,
+  printTable,
+} from '../output.js';
 import { parseDue, resolveCard, resolveColumn, short } from '../resolve.js';
 import { getStore } from '../store/index.js';
 import type { Card, Column } from '../store/types.js';
 
 export async function ls(args: Args): Promise<void> {
+  warnExtraPositionals(args, 0);
   const target = resolveTarget(stringFlag(args, 'board'));
   const data = await getStore(target.backend).boardRead(target.id, target.password);
   const filter = stringFlag(args, 'column');
+  const match = stringFlag(args, 'match');
+  const titleOnly = boolFlag(args, 'title-only');
+  const descOnly = boolFlag(args, 'desc-only');
+  const colorQuery = stringFlag(args, 'color');
+  if (titleOnly && descOnly) throw new CliError('usage', 'Pass either --title-only or --desc-only, not both.', EXIT.usage);
+  if ((titleOnly || descOnly) && match === undefined) {
+    throw new CliError('usage', '--title-only/--desc-only requires --match.', EXIT.usage);
+  }
+  if (match !== undefined && match.trim() === '') {
+    throw new CliError('usage', '--match must not be empty.', EXIT.usage);
+  }
+  const needle = match?.trim().toLowerCase();
+  const wantedColor = colorQuery ? colorQueryBucket(colorQuery) : undefined;
+  if (colorQuery && !wantedColor) {
+    throw new CliError('usage', `Could not understand color '${colorQuery}'. Try a hex value like #ff8800 or a name like orange.`, EXIT.usage);
+  }
+
   const columns = filter ? [resolveColumn(data.columns, filter)] : sortByPosition(data.columns);
   const showEmpty = boolFlag(args, 'all') || filter !== undefined;
+  const names = new Map(data.columns.map((column) => [column.id, column.name]));
+  const wanted = new Set(columns.map((column) => column.id));
+
+  const matchesCard = (card: Card): boolean => {
+    if (needle) {
+      const inTitle = card.title.toLowerCase().includes(needle);
+      const inDesc = (card.description ?? '').toLowerCase().includes(needle);
+      const textMatch = titleOnly ? inTitle : descOnly ? inDesc : inTitle || inDesc;
+      if (!textMatch) return false;
+    }
+    if (wantedColor) {
+      if (colorBucketName(card.color) !== wantedColor) return false;
+    }
+    return true;
+  };
 
   if (isJsonMode()) {
-    const names = new Map(data.columns.map((column) => [column.id, column.name]));
-    const wanted = new Set(columns.map((column) => column.id));
     return printJson({
       cards: sortByPosition(data.cards)
-        .filter((card) => wanted.has(card.column_id))
+        .filter((card) => wanted.has(card.column_id) && matchesCard(card))
         .map((card) => ({ ...card, column: names.get(card.column_id) ?? null })),
     });
   }
 
   let printed = false;
   for (const column of columns) {
-    const cards = sortByPosition(data.cards.filter((card) => card.column_id === column.id));
+    const cards = sortByPosition(data.cards.filter((card) => card.column_id === column.id && matchesCard(card)));
     if (cards.length === 0 && !showEmpty) continue;
     if (printed) print();
     printed = true;
@@ -34,7 +78,15 @@ export async function ls(args: Args): Promise<void> {
       print(dim('  (empty)'));
       continue;
     }
-    printTable(cards.map((card) => ['  ' + dim(short(card.id)), card.title, dim(dueLabel(card))]));
+    printTable(
+      cards.map((card) => {
+        const bar = resolveColor(card.color) ? paint('❚', card.color) : ' ';
+        const inTitle = needle ? card.title.toLowerCase().includes(needle) : false;
+        const inDesc = needle ? (card.description ?? '').toLowerCase().includes(needle) : false;
+        const suffix = needle && !descOnly && !inTitle && inDesc ? dim(' (matches description)') : '';
+        return ['  ' + dim(short(card.id)), `${bar} ${card.title}${suffix}`, dim(dueLabel(card))];
+      }),
+    );
   }
   if (!printed) print(dim('No cards.'));
 }
@@ -42,6 +94,7 @@ export async function ls(args: Args): Promise<void> {
 export async function add(args: Args): Promise<void> {
   const target = resolveTarget(stringFlag(args, 'board'));
   const title = requirePositional(args, 1, 'title');
+  warnExtraPositionals(args, 1);
   const store = getStore(target.backend);
   const data = await store.boardRead(target.id, target.password);
   const columnName = stringFlag(args, 'column');
@@ -67,6 +120,7 @@ export async function mv(args: Args): Promise<void> {
   const target = resolveTarget(stringFlag(args, 'board'));
   const cardRef = requirePositional(args, 1, 'card');
   const columnRef = requirePositional(args, 2, 'column');
+  warnExtraPositionals(args, 2);
   const store = getStore(target.backend);
   const data = await store.boardRead(target.id, target.password);
   const card = resolveCard(data.cards, cardRef);
@@ -91,6 +145,7 @@ export async function mv(args: Args): Promise<void> {
 export async function edit(args: Args): Promise<void> {
   const target = resolveTarget(stringFlag(args, 'board'));
   const cardRef = requirePositional(args, 1, 'card');
+  warnExtraPositionals(args, 1);
   const store = getStore(target.backend);
   const data = await store.boardRead(target.id, target.password);
   const card = resolveCard(data.cards, cardRef);
@@ -120,6 +175,7 @@ export async function edit(args: Args): Promise<void> {
 export async function rm(args: Args): Promise<void> {
   const target = resolveTarget(stringFlag(args, 'board'));
   const cardRef = requirePositional(args, 1, 'card');
+  warnExtraPositionals(args, 1);
   const store = getStore(target.backend);
   const data = await store.boardRead(target.id, target.password);
   const card = resolveCard(data.cards, cardRef);
@@ -127,6 +183,26 @@ export async function rm(args: Args): Promise<void> {
 
   if (isJsonMode()) return printJson({ ok: true, id: card.id });
   print(`Deleted ${bold(card.title)}.`);
+}
+
+export async function show(args: Args): Promise<void> {
+  const target = resolveTarget(stringFlag(args, 'board'));
+  const cardRef = requirePositional(args, 1, 'card');
+  warnExtraPositionals(args, 1);
+  const store = getStore(target.backend);
+  const data = await store.boardRead(target.id, target.password);
+  const card = resolveCard(data.cards, cardRef);
+  const columnName = data.columns.find((column) => column.id === card.column_id)?.name ?? null;
+
+  if (isJsonMode()) return printJson({ card: { ...card, column: columnName } });
+
+  const bar = resolveColor(card.color) ? paint('❚', card.color) : ' ';
+  print(`${bar} ${bold(card.title)}`);
+  print(`  id       ${card.id}`);
+  print(`  column   ${columnName ?? dim('(none)')}`);
+  print(`  due      ${card.due_date ? card.due_date.slice(0, 10) : dim('(none)')}`);
+  print(`  color    ${card.color ?? dim('(none)')}`);
+  print(`  desc     ${card.description ?? dim('(none)')}`);
 }
 
 function toRow(card: Card): Card {

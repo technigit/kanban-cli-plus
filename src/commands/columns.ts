@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { intFlag, requirePositional, stringFlag, type Args } from '../args.js';
+import { intFlag, requirePositional, stringFlag, warnExtraPositionals, type Args } from '../args.js';
 import { resolveTarget } from '../config.js';
 import { CliError, EXIT, bold, dim, isJsonMode, print, printJson, printTable } from '../output.js';
 import { resolveColumn, short } from '../resolve.js';
@@ -7,6 +7,7 @@ import { getStore } from '../store/index.js';
 import type { Column } from '../store/types.js';
 
 export async function columns(args: Args): Promise<void> {
+  warnExtraPositionals(args, 0);
   const target = resolveTarget(stringFlag(args, 'board'));
   const data = await getStore(target.backend).boardRead(target.id, target.password);
   const counts = new Map<string, number>();
@@ -34,6 +35,7 @@ export async function column(args: Args): Promise<void> {
 async function addColumn(args: Args): Promise<void> {
   const target = resolveTarget(stringFlag(args, 'board'));
   const name = requirePositional(args, 2, 'name');
+  warnExtraPositionals(args, 2);
   const store = getStore(target.backend);
   const data = await store.boardRead(target.id, target.password);
   const index = intFlag(args, 'position');
@@ -59,6 +61,7 @@ async function renameColumn(args: Args): Promise<void> {
   const target = resolveTarget(stringFlag(args, 'board'));
   const current = requirePositional(args, 2, 'name');
   const next = requirePositional(args, 3, 'new-name');
+  warnExtraPositionals(args, 3);
   const store = getStore(target.backend);
   const data = await store.boardRead(target.id, target.password);
   const found = resolveColumn(data.columns, current);
@@ -71,6 +74,7 @@ async function renameColumn(args: Args): Promise<void> {
 async function removeColumn(args: Args): Promise<void> {
   const target = resolveTarget(stringFlag(args, 'board'));
   const name = requirePositional(args, 2, 'name');
+  warnExtraPositionals(args, 2);
   const store = getStore(target.backend);
   const data = await store.boardRead(target.id, target.password);
   const found = resolveColumn(data.columns, name);
