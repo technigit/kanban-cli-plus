@@ -101,7 +101,7 @@ export function resolveTarget(boardFlag?: string): Target {
   if (!ref) {
     throw new CliError(
       'no_board',
-      'No board selected. Run `kanban login <board-id>` or pass --board <alias|uuid>.',
+      'No board selected. Run `kbplus login <board-id>` or pass --board <alias|uuid>.',
       EXIT.usage,
     );
   }

@@ -32,9 +32,9 @@ export async function notifyIfOutdated(current: string, backend: Backend = 'remo
     if (!release) return;
 
     if (release.minimum && compareVersions(current, release.minimum) < 0) {
-      warn(`kanban ${current} is no longer supported (minimum ${release.minimum}). Update: npm i -g kanbanthing`);
+      warn(`kbplus ${current} is no longer supported (minimum ${release.minimum}). Update: npm i -g kanbanthing`);
     } else if (release.latest && compareVersions(current, release.latest) < 0) {
-      warn(dim(`A new version of kanban is available (${release.latest}). Update: npm i -g kanbanthing`));
+      warn(dim(`A new version of kbplus is available (${release.latest}). Update: npm i -g kanbanthing`));
     }
     if (release.message) warn(dim(release.message));
   } catch {

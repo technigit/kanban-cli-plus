@@ -73,15 +73,15 @@ async function help(args: Args): Promise<void> {
   if (name) {
     const command = COMMANDS[name];
     if (!command) throw new CliError('usage', `Unknown command '${name}'.`, EXIT.usage);
-    print(`Usage: kanban ${command.usage}`);
+    print(`Usage: kbplus ${command.usage}`);
     print();
     print(`  ${command.summary}`);
     return;
   }
 
-  print('kanban - drive a KanbanThing board from the terminal');
+  print('kbplus - drive a KanbanThing board from the terminal');
   print();
-  print('Usage: kanban <command> [args] [flags]');
+  print('Usage: kbplus <command> [args] [flags]');
   print();
   print(bold('Commands'));
   for (const command of Object.values(COMMANDS)) print(`  ${command.usage}`);
@@ -114,7 +114,7 @@ async function main(): Promise<void> {
   if (!name) return args.flags.version === true ? version() : help(args);
 
   const command = COMMANDS[name];
-  if (!command) throw new CliError('usage', `Unknown command '${name}'. Run \`kanban help\`.`, EXIT.usage);
+  if (!command) throw new CliError('usage', `Unknown command '${name}'. Run \`kbplus help\`.`, EXIT.usage);
   if (args.flags.help === true) return help({ positional: ['help', name], flags: {} });
 
   await command.run(args);

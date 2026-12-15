@@ -7,8 +7,8 @@ Zero runtime dependencies. Boards can live on the hosted Supabase backend (the d
 ## Install
 
 ```sh
-npm i -g kanbanthing     # installs the `kanban` binary
-npx kanbanthing board    # or run it without installing
+npm i -g kanbanthing     # installs the `kbplus` binary
+npx --package=kanbanthing kbplus board    # or run it without installing
 ```
 
 Requires Node 24 or newer (for the built-in `node:sqlite` module).
@@ -24,25 +24,25 @@ node dist/cli.js help
 ## 60-second quickstart
 
 ```sh
-kanban create "Sprint 12" --columns "To Do,Doing,Done"
-kanban add "Write the migration" --due +3d
-kanban add "Review PR 41" --column Doing
-kanban ls
-kanban mv "Review PR 41" Done
-kanban share
+kbplus create "Sprint 12" --columns "To Do,Doing,Done"
+kbplus add "Write the migration" --due +3d
+kbplus add "Review PR 41" --column Doing
+kbplus ls
+kbplus mv "Review PR 41" Done
+kbplus share
 ```
 
 `create` saves the new board and makes it current, so every later command targets it. To pick up a board you made in the browser:
 
 ```sh
-kanban login https://kanbanthing.com/board?id=<uuid>
+kbplus login https://kanbanthing.com/board?id=<uuid>
 ```
 
 To keep everything on your own machine instead:
 
 ```sh
 export KANBAN_BACKEND=local        # or pass --local to any command
-kanban create "Notes" --columns "To Do,Doing,Done"
+kbplus create "Notes" --columns "To Do,Doing,Done"
 ```
 
 That board lives in `~/.kanban/kanban.db` and never makes a network request. See [Local boards](#local-boards).
@@ -51,27 +51,27 @@ That board lives in `~/.kanban/kanban.db` and never makes a network request. See
 
 | Command | What it does |
 | --- | --- |
-| `kanban login <board-id\|board-url> [--alias <name>] [--password <pw>]` | Verify and save a board's credentials. |
-| `kanban logout [alias]` | Forget a saved board (defaults to the current one). |
-| `kanban boards` | List saved boards; `*` marks the current one. |
-| `kanban use <alias>` | Make a saved board current. |
-| `kanban create <name> [--columns "To Do,Doing,Done"] [--days 60\|--no-expiry] [--password <pw>] [--alias <name>]` | Create a board and save it. |
-| `kanban board` | Show name, expiry, columns and card counts. |
-| `kanban ls [--column <name>] [--all]` | List cards grouped by column. `--all` also shows empty columns. |
-| `kanban add <title> [--column <name>] [--desc <text>] [--due <date>] [--color <hex>]` | Append a card. |
-| `kanban mv <card> <column> [--position <n>]` | Move a card; without `--position` it appends. |
-| `kanban edit <card> [--title <t>] [--desc <d>] [--due <date>] [--color <c>]` | Change a card. |
-| `kanban rm <card>` | Delete a card. |
-| `kanban columns` | List columns with card counts. |
-| `kanban column add <name> [--position <n>]` | Add a column. |
-| `kanban column rename <name> <new>` | Rename a column. |
-| `kanban column rm <name>` | Delete a column **and its cards**. |
-| `kanban rename <name>` | Rename the board. |
-| `kanban password [--set <pw>] [--remove]` | Set or remove the board password. |
-| `kanban share [--revoke]` | Print or rotate the read-only share link (a JSON export for local boards). |
-| `kanban delete [--yes]` | Permanently delete the board. |
-| `kanban version` | Print the installed version. |
-| `kanban help [command]` | Help, overall or for one command. |
+| `kbplus login <board-id\|board-url> [--alias <name>] [--password <pw>]` | Verify and save a board's credentials. |
+| `kbplus logout [alias]` | Forget a saved board (defaults to the current one). |
+| `kbplus boards` | List saved boards; `*` marks the current one. |
+| `kbplus use <alias>` | Make a saved board current. |
+| `kbplus create <name> [--columns "To Do,Doing,Done"] [--days 60\|--no-expiry] [--password <pw>] [--alias <name>]` | Create a board and save it. |
+| `kbplus board` | Show name, expiry, columns and card counts. |
+| `kbplus ls [--column <name>] [--all]` | List cards grouped by column. `--all` also shows empty columns. |
+| `kbplus add <title> [--column <name>] [--desc <text>] [--due <date>] [--color <hex>]` | Append a card. |
+| `kbplus mv <card> <column> [--position <n>]` | Move a card; without `--position` it appends. |
+| `kbplus edit <card> [--title <t>] [--desc <d>] [--due <date>] [--color <c>]` | Change a card. |
+| `kbplus rm <card>` | Delete a card. |
+| `kbplus columns` | List columns with card counts. |
+| `kbplus column add <name> [--position <n>]` | Add a column. |
+| `kbplus column rename <name> <new>` | Rename a column. |
+| `kbplus column rm <name>` | Delete a column **and its cards**. |
+| `kbplus rename <name>` | Rename the board. |
+| `kbplus password [--set <pw>] [--remove]` | Set or remove the board password. |
+| `kbplus share [--revoke]` | Print or rotate the read-only share link (a JSON export for local boards). |
+| `kbplus delete [--yes]` | Permanently delete the board. |
+| `kbplus version` | Print the installed version. |
+| `kbplus help [command]` | Help, overall or for one command. |
 
 Global flags: `--json`, `--board <alias|uuid>`, `--local`, `--remote`, `--no-color`, `--help`, `--version`.
 
@@ -104,17 +104,17 @@ Boards saved before local support existed have no `backend` field and stay remot
 `KANBAN_BACKEND=local` (or `--local`) makes `create` and `login` use SQLite instead of Supabase. Everything else works unchanged:
 
 ```sh
-kanban create "Notes" --columns "To Do,Doing,Done"   # --local implied by the env var
-kanban add "Buy milk"
-kanban ls --json
-kanban share                                          # writes a JSON snapshot, prints its path
+kbplus create "Notes" --columns "To Do,Doing,Done"   # --local implied by the env var
+kbplus add "Buy milk"
+kbplus ls --json
+kbplus share                                          # writes a JSON snapshot, prints its path
 ```
 
 - **Storage**: one file, `~/.kanban/kanban.db` by default (`KANBAN_DB` or `KANBAN_CONFIG_DIR` move it). WAL mode, foreign keys on, directory `0700`, file `0600`.
 - **No expiry**: local boards never expire unless you pass `--days N`. `--no-expiry` is the explicit form.
 - **Passwords** are hashed with scrypt and a per-board salt inside the database; the plaintext is never stored there. The CLI still keeps the password in `config.json` so it can re-send it, exactly as it does for hosted boards.
 - **URLs** print as `kanban://local/<uuid>` because there is no server to open them on.
-- **Sharing**: with no server there is no share link. `kanban share` writes a read-only JSON snapshot to `~/.kanban/exports/<token>.json` and prints the path; `kanban share --revoke` deletes it.
+- **Sharing**: with no server there is no share link. `kbplus share` writes a read-only JSON snapshot to `~/.kanban/exports/<token>.json` and prints the path; `kbplus share --revoke` deletes it.
 - **Offline**: local runs skip the update check, so no request leaves the machine.
 - **Backup**: copy `kanban.db` while no command is running (or use `sqlite3 kanban.db ".backup backup.db"`).
 
@@ -149,7 +149,7 @@ Local and hosted boards are separate worlds — a local uuid does not exist on k
 `--json` works on every command. It prints exactly one JSON object to stdout and nothing else; diagnostics always go to stderr. Errors print `{"error":{"code":"...","message":"..."}}` to stderr and set the exit code above.
 
 ```sh
-kanban ls --json | jq '.cards[] | select(.column == "Doing") | .title'
+kbplus ls --json | jq '.cards[] | select(.column == "Doing") | .title'
 ```
 
 See [AGENTS.md](AGENTS.md) for the response shapes and non-interactive recipes.
@@ -163,7 +163,7 @@ Read this before putting anything sensitive on a board.
 - The config directory is created with mode `0o700` and the file with `0o600`. Those modes are no-ops on Windows; on Windows the file is protected only by your user profile's ACL.
 - The local database is created with mode `0o600` in the same directory. Anyone who can read the file can read every local board.
 - The CLI never prints your stored password or the Supabase anon key. The anon key is public by design — it already ships to every browser that loads the site.
-- `kanban share` mints a **read-only** token. Anyone with that link can read the board but cannot change it. `kanban share --revoke` invalidates it. Locally the "link" is a snapshot file with the same shape.
+- `kbplus share` mints a **read-only** token. Anyone with that link can read the board but cannot change it. `kbplus share --revoke` invalidates it. Locally the "link" is a snapshot file with the same shape.
 - Hosted boards expire automatically (`--days`, 1–60, clamped server-side) and are deleted after expiry. Local boards never expire unless you ask them to.
 
 ## Update check

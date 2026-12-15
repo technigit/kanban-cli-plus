@@ -4,7 +4,7 @@
   "description": "Terminal client for KanbanThing boards, hosted or in local SQLite. Create a board and list, add, move and edit cards from a shell, with --json on every command so scripts and AI agents can drive the same board a person has open in a browser.",
   "type": "module",
   "bin": {
-    "kanban": "dist/cli.js"
+    "kbplus": "dist/cli.js"
   },
   "files": [
     "dist",

@@ -28,7 +28,7 @@ export async function column(args: Args): Promise<void> {
   if (action === 'add') return addColumn(args);
   if (action === 'rename') return renameColumn(args);
   if (action === 'rm') return removeColumn(args);
-  throw new CliError('usage', 'Usage: kanban column <add|rename|rm> ...', EXIT.usage);
+  throw new CliError('usage', 'Usage: kbplus column <add|rename|rm> ...', EXIT.usage);
 }
 
 async function addColumn(args: Args): Promise<void> {

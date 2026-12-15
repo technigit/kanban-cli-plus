@@ -1,6 +1,6 @@
-# kanban CLI for agents
+# kbplus CLI for agents
 
-`npm i -g kanbanthing` provides the `kanban` binary. Every command accepts `--json`, which prints exactly one JSON object to stdout and nothing else. All diagnostics, prompts and update notices go to stderr. Always pass `--json`.
+`npm i -g kanbanthing` provides the `kbplus` binary. Every command accepts `--json`, which prints exactly one JSON object to stdout and nothing else. All diagnostics, prompts and update notices go to stderr. Always pass `--json`.
 
 ## Non-interactive auth
 
@@ -9,14 +9,14 @@ There are no accounts. A board's uuid is the write capability; a password is an 
 ```sh
 export KANBAN_BOARD="b77d8a21-d09a-44f8-950c-a557e830ceea"   # alias or uuid
 export KANBAN_PASSWORD="s3cret"                              # omit if the board has none
-kanban ls --json
+kbplus ls --json
 ```
 
-Both env vars override anything saved on disk, so an agent never needs `kanban login`, never writes to `~/.kanban`, and never hits a prompt. `--board <alias|uuid>` does the same per command.
+Both env vars override anything saved on disk, so an agent never needs `kbplus login`, never writes to `~/.kanban`, and never hits a prompt. `--board <alias|uuid>` does the same per command.
 
-A board is served by the hosted Supabase backend or by a local SQLite file. Saved boards remember which one, so mixed setups just work; `KANBAN_BACKEND=local` (or `--local`) selects SQLite for new boards, and `--local`/`--remote` force it per command. Local boards are created with `kanban create ... --local`, store data in `~/.kanban/kanban.db` (override with `KANBAN_DB`), never expire unless `--days` is passed, and never make a network request — the update check is skipped for them. `kanban share` writes a JSON snapshot instead of minting a URL.
+A board is served by the hosted Supabase backend or by a local SQLite file. Saved boards remember which one, so mixed setups just work; `KANBAN_BACKEND=local` (or `--local`) selects SQLite for new boards, and `--local`/`--remote` force it per command. Local boards are created with `kbplus create ... --local`, store data in `~/.kanban/kanban.db` (override with `KANBAN_DB`), never expire unless `--days` is passed, and never make a network request — the update check is skipped for them. `kbplus share` writes a JSON snapshot instead of minting a URL.
 
-If a board needs a password and none is supplied, the CLI exits `3` rather than prompting when stdin is not a TTY. `kanban delete` exits `2` rather than prompting when stdin is not a TTY and `--yes` is absent.
+If a board needs a password and none is supplied, the CLI exits `3` rather than prompting when stdin is not a TTY. `kbplus delete` exits `2` rather than prompting when stdin is not a TTY and `--yes` is absent.
 
 ## Exit codes
 
@@ -109,20 +109,20 @@ done
 **List open work as JSON**
 
 ```sh
-kanban ls --json | jq '[.cards[] | select(.column != "Done") | {id, title, column, due_date}]'
+kbplus ls --json | jq '[.cards[] | select(.column != "Done") | {id, title, column, due_date}]'
 ```
 
 **Add a card with a description and due date**
 
 ```sh
-kanban add "Cut the release" --column Doing --desc "tag, build, publish" --due +2d --json
+kbplus add "Cut the release" --column Doing --desc "tag, build, publish" --due +2d --json
 ```
 
 **Move a card to Done by id**
 
 ```sh
 ID=$(kanban ls --column Doing --json | jq -r '.cards[0].id')
-kanban mv "$ID" Done --json
+kbplus mv "$ID" Done --json
 ```
 
 **Export the whole board**
@@ -145,7 +145,7 @@ fi
 
 - The update check is suppressed under `--json`, whenever stdout is not a TTY, and for local boards, so it can never corrupt parsed output. `KANBAN_NO_UPDATE_CHECK=1` disables it outright.
 - Hosted boards expire (1–60 days, set at create time) and are then deleted. Do not use one as durable storage. Local boards never expire unless you pass `--days`.
-- `kanban column rm` deletes the column's cards too.
+- `kbplus column rm` deletes the column's cards too.
 - The board id grants write access to anyone who holds it. Do not paste board ids into shared logs.
 - Local runs need Node 24+ and a writable `~/.kanban` (or `KANBAN_CONFIG_DIR`). The SQLite file is `kanban.db` there; back it up by copying it while no command is running.
-- Local boards are invisible to kanbanthing.com and to other machines. `kanban share` exports a JSON snapshot instead of a URL.
+- Local boards are invisible to kanbanthing.com and to other machines. `kbplus share` exports a JSON snapshot instead of a URL.

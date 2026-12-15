@@ -66,7 +66,7 @@ export async function boards(): Promise<void> {
   }));
 
   if (isJsonMode()) return printJson({ boards: entries, current: config.current ?? null });
-  if (entries.length === 0) return print('No saved boards. Run `kanban login <board-id>`.');
+  if (entries.length === 0) return print('No saved boards. Run `kbplus login <board-id>`.');
   printTable(
     entries.map((entry) => [
       entry.current ? '*' : ' ',
