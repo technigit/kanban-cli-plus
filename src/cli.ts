@@ -17,6 +17,39 @@ const VERSION = (JSON.parse(readFileSync(new URL('../package.json', import.meta.
 
 type Command = { run: (args: Args) => Promise<void>; usage: string; summary: string };
 
+const GLOBAL_FLAGS = new Set(['json', 'no-color', 'help', 'version', 'board', 'local', 'remote']);
+const ALLOWED_FLAGS: Record<string, Set<string>> = {
+  login: new Set(['alias', 'password']),
+  logout: new Set(),
+  boards: new Set(),
+  use: new Set(),
+  create: new Set(['columns', 'days', 'no-expiry', 'password', 'alias']),
+  board: new Set(),
+  ls: new Set(['column', 'columns', 'except', 'exclude', 'match', 'title-only', 'desc-only', 'color', 'all']),
+  show: new Set(),
+  add: new Set(['column', 'desc', 'due', 'color']),
+  mv: new Set(['position']),
+  edit: new Set(['title', 'desc', 'due', 'color']),
+  rm: new Set(),
+  columns: new Set(),
+  column: new Set(['position']),
+  rename: new Set(),
+  password: new Set(['set', 'remove']),
+  share: new Set(['revoke']),
+  delete: new Set(['yes']),
+  version: new Set(),
+  help: new Set(),
+};
+
+function assertAllowedFlags(name: string, args: Args): void {
+  const allowed = ALLOWED_FLAGS[name];
+  if (!allowed) return;
+  for (const flag of Object.keys(args.flags)) {
+    if (GLOBAL_FLAGS.has(flag) || allowed.has(flag)) continue;
+    throw new CliError('usage', `Unknown flag --${flag} for '${name}'. Run \`kbplus help ${name}\`.`, EXIT.usage);
+  }
+}
+
 const COMMANDS: Record<string, Command> = {
   login: {
     run: login,
@@ -123,6 +156,7 @@ async function main(): Promise<void> {
   const command = COMMANDS[name];
   if (!command) throw new CliError('usage', `Unknown command '${name}'. Run \`kbplus help\`.`, EXIT.usage);
   if (args.flags.help === true) return help({ positional: ['help', name], flags: {} });
+  assertAllowedFlags(name, args);
 
   await command.run(args);
 }

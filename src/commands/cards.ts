@@ -24,7 +24,7 @@ export async function ls(args: Args): Promise<void> {
   const target = resolveTarget(stringFlag(args, 'board'));
   const data = await getStore(target.backend).boardRead(target.id, target.password);
   const include = [...stringListFlag(args, 'column'), ...stringListFlag(args, 'columns')];
-  const exclude = stringListFlag(args, 'except');
+  const exclude = [...stringListFlag(args, 'except'), ...stringListFlag(args, 'exclude')];
   const match = stringFlag(args, 'match');
   const titleOnly = boolFlag(args, 'title-only');
   const descOnly = boolFlag(args, 'desc-only');
@@ -237,8 +237,6 @@ function defaultColumn(columns: Column[]): Column {
   if (sorted.length === 0) throw new CliError('no_columns', 'This board has no columns.', EXIT.notFound);
   return sorted.find((column) => column.position >= 0) ?? sorted[0]!;
 }
-
-
 
 function dueLabel(card: Card): string {
   return card.due_date ? `due ${card.due_date.slice(0, 10)}` : '';

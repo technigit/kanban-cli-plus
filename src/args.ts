@@ -18,7 +18,21 @@ const BOOLEAN_FLAGS = new Set([
   'desc-only',
 ]);
 
-const LIST_FLAGS = new Set(['column', 'columns', 'except']);
+const LIST_FLAGS = new Set(['column', 'columns', 'except', 'exclude']);
+const VALUE_FLAGS = new Set([
+  'board',
+  'alias',
+  'password',
+  'days',
+  'match',
+  'color',
+  'desc',
+  'due',
+  'position',
+  'title',
+  'set',
+  ...LIST_FLAGS,
+]);
 
 function pushFlag(flags: Record<string, string | boolean | string[]>, name: string, value: string): void {
   if (!LIST_FLAGS.has(name)) {
@@ -58,12 +72,19 @@ export function parseArgs(argv: string[]): Args {
     const body = token.slice(2);
     const eq = body.indexOf('=');
     if (eq !== -1) {
-      pushFlag(flags, body.slice(0, eq), body.slice(eq + 1));
+      const name = body.slice(0, eq);
+      if (!BOOLEAN_FLAGS.has(name) && !VALUE_FLAGS.has(name)) {
+        throw new CliError('usage', `Unknown flag --${name}.`, EXIT.usage);
+      }
+      pushFlag(flags, name, body.slice(eq + 1));
       continue;
     }
     if (BOOLEAN_FLAGS.has(body)) {
       flags[body] = true;
       continue;
+    }
+    if (!VALUE_FLAGS.has(body)) {
+      throw new CliError('usage', `Unknown flag --${body}.`, EXIT.usage);
     }
     const next = argv[i + 1];
     if (next === undefined || (next.startsWith('--') && next.length > 2)) {

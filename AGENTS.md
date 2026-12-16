@@ -150,3 +150,15 @@ fi
 - The board id grants write access to anyone who holds it. Do not paste board ids into shared logs.
 - Local runs need Node 24+ and a writable `~/.kanban` (or `KANBAN_CONFIG_DIR`). The SQLite file is `kanban.db` there; back it up by copying it while no command is running.
 - Local boards are invisible to kanbanthing.com and to other machines. `kbplus share` exports a JSON snapshot instead of a URL.
+
+## Upstream merge checklist
+
+This fork (`main`) tracks upstream `origin/master` but adds `kbplus` branding and a local SQLite backend. Expect conflicts in `src/cli.ts`, `src/args.ts`, `src/config.ts`, command handlers, docs/package metadata, and committed `dist/`.
+
+- **Merge upstream only on explicit request.** Never merge or sync `origin/master` automatically. Upstream may update infrequently; only when the user explicitly asks to work on a merge, run `git fetch origin && git merge origin/master`. Optional: `git config rerere.enabled true`.
+- **Keep the store seam.** Add board capabilities to `src/store/types.ts` (`BoardStore`), then implement in `src/store/remote.ts` and `src/store/sqlite.ts`. Keep command handlers backend-agnostic; route backend selection through config/store only.
+- **Preserve invariants.** `--json` => one JSON object to stdout only (diagnostics/errors to stderr). Exit codes stay `0/1/2/3/4`. Saved boards with no `backend` field mean `remote`. Local runs make no network requests (including update/share behavior).
+- **Do not hand-merge `dist/`.** Resolve source conflicts, rebuild, then stage generated output: `npm run build && git add dist`.
+- **Port API changes deliberately.** Map upstream remote/RPC changes into `src/store/remote.ts`; update `types.ts`/`sqlite.ts` when the feature should work for local boards too.
+- **Verify before finishing.** `npm run typecheck && npm test && npm run build`. Smoke changed commands on both backends (`--local` and remote path), including `--json` and error exits.
+- **Limit drift.** Keep `kbplus` naming/docs changes isolated to identity spots; upstream generic fixes when practical.
