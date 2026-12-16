@@ -59,7 +59,7 @@ Codes you will see: `network`, `rpc_failed`, `rpc_status`, `invalid_column`, `in
  "columns":[{"id":"<uuid>","name":"Backlog","position":-1,"cardCount":0}]}
 // local boards have "expiresAt":null unless --days was passed
 
-// kanban ls [--column <name>] [--match <text>] [--title-only|--desc-only] [--color <name|hex>] [--all]
+// kanban ls [--column <name>] [--columns <a,b>] [--except <a,b>] [--match <text>] [--title-only|--desc-only] [--color <name|hex>] [--all]
 {"cards":[{"id":"<uuid>","column_id":"<uuid>","title":"Write the README","description":null,
            "color":null,"due_date":"2026-08-05T00:00:00+00:00","position":0,
            "created_at":"2026-08-02T15:12:51.655568+00:00","column":"To Do"}]}

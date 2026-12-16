@@ -57,7 +57,7 @@ That board lives in `~/.kanban/kanban.db` and never makes a network request. See
 | `kbplus use <alias>` | Make a saved board current. |
 | `kbplus create <name> [--columns "To Do,Doing,Done"] [--days 60\|--no-expiry] [--password <pw>] [--alias <name>]` | Create a board and save it. |
 | `kbplus board` | Show name, expiry, columns and card counts. |
-| `kbplus ls [--column <name>] [--match <text>] [--title-only\|--desc-only] [--color <name\|hex>] [--all]` | List cards grouped by column. Filters combine with `--column`/`--all`. |
+| `kbplus ls [--column <name>] [--columns <a,b>] [--except <a,b>] [--match <text>] [--title-only\|--desc-only] [--color <name\|hex>] [--all]` | List cards grouped by column. Select/exclude columns and filter by text/color; `--all` shows empty columns. |
 | `kbplus add <title> [--column <name>] [--desc <text>] [--due <date>] [--color <hex>]` | Append a card. |
 | `kbplus mv <card> <column> [--position <n>]` | Move a card; without `--position` it appends. |
 | `kbplus edit <card> [--title <t>] [--desc <d>] [--due <date>] [--color <c>]` | Change a card. |

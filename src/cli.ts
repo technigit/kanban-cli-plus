@@ -34,8 +34,9 @@ const COMMANDS: Record<string, Command> = {
   board: { run: board, usage: 'board', summary: 'Show the current board: name, expiry, columns and card counts.' },
   ls: {
     run: ls,
-    usage: 'ls [--column <name>] [--match <text>] [--title-only|--desc-only] [--color <name|hex>] [--all]',
-    summary: 'List cards grouped by column. Filters by text/color; --all also shows empty columns.',
+    usage:
+      'ls [--column <name>] [--columns <a,b>] [--except <a,b>] [--match <text>] [--title-only|--desc-only] [--color <name|hex>] [--all]',
+    summary: 'List cards grouped by column. Select/exclude columns and filter by text/color; --all shows empty columns.',
   },
   show: { run: show, usage: 'show <card>', summary: 'Show full details for one card.' },
   add: {

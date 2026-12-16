@@ -1,6 +1,6 @@
 import { CliError, EXIT, dim, warn } from './output.js';
 
-export type Args = { positional: string[]; flags: Record<string, string | boolean> };
+export type Args = { positional: string[]; flags: Record<string, string | boolean | string[]> };
 
 const BOOLEAN_FLAGS = new Set([
   'json',
@@ -18,10 +18,23 @@ const BOOLEAN_FLAGS = new Set([
   'desc-only',
 ]);
 
+const LIST_FLAGS = new Set(['column', 'columns', 'except']);
+
+function pushFlag(flags: Record<string, string | boolean | string[]>, name: string, value: string): void {
+  if (!LIST_FLAGS.has(name)) {
+    flags[name] = value;
+    return;
+  }
+  const existing = flags[name];
+  if (existing === undefined) flags[name] = [value];
+  else if (Array.isArray(existing)) existing.push(value);
+  else flags[name] = [String(existing), value];
+}
+
 /** Splits argv into positionals and flags; `--flag=value`, `--flag value` and bare booleans are supported. */
 export function parseArgs(argv: string[]): Args {
   const positional: string[] = [];
-  const flags: Record<string, string | boolean> = {};
+  const flags: Record<string, string | boolean | string[]> = {};
 
   for (let i = 0; i < argv.length; i++) {
     const token = argv[i]!;
@@ -45,7 +58,7 @@ export function parseArgs(argv: string[]): Args {
     const body = token.slice(2);
     const eq = body.indexOf('=');
     if (eq !== -1) {
-      flags[body.slice(0, eq)] = body.slice(eq + 1);
+      pushFlag(flags, body.slice(0, eq), body.slice(eq + 1));
       continue;
     }
     if (BOOLEAN_FLAGS.has(body)) {
@@ -56,7 +69,7 @@ export function parseArgs(argv: string[]): Args {
     if (next === undefined || (next.startsWith('--') && next.length > 2)) {
       throw new CliError('usage', `Flag --${body} needs a value.`, EXIT.usage);
     }
-    flags[body] = next;
+    pushFlag(flags, body, next);
     i++;
   }
 
@@ -66,8 +79,19 @@ export function parseArgs(argv: string[]): Args {
 export function stringFlag(args: Args, name: string): string | undefined {
   const value = args.flags[name];
   if (value === undefined) return undefined;
-  if (typeof value !== 'string') throw new CliError('usage', `Flag --${name} needs a value.`, EXIT.usage);
-  return value;
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) return value[value.length - 1];
+  throw new CliError('usage', `Flag --${name} needs a value.`, EXIT.usage);
+}
+
+export function stringListFlag(args: Args, name: string): string[] {
+  const value = args.flags[name];
+  if (value === undefined) return [];
+  const parts = Array.isArray(value) ? value : typeof value === 'string' ? [value] : [];
+  return parts
+    .flatMap((part) => part.split(','))
+    .map((part) => part.trim())
+    .filter(Boolean);
 }
 
 export function boolFlag(args: Args, name: string): boolean {

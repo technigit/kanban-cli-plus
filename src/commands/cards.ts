@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { boolFlag, intFlag, requirePositional, stringFlag, warnExtraPositionals, type Args } from '../args.js';
+import { boolFlag, intFlag, requirePositional, stringFlag, stringListFlag, warnExtraPositionals, type Args } from '../args.js';
 import { resolveTarget } from '../config.js';
 import {
   CliError,
@@ -23,7 +23,8 @@ export async function ls(args: Args): Promise<void> {
   warnExtraPositionals(args, 0);
   const target = resolveTarget(stringFlag(args, 'board'));
   const data = await getStore(target.backend).boardRead(target.id, target.password);
-  const filter = stringFlag(args, 'column');
+  const include = [...stringListFlag(args, 'column'), ...stringListFlag(args, 'columns')];
+  const exclude = stringListFlag(args, 'except');
   const match = stringFlag(args, 'match');
   const titleOnly = boolFlag(args, 'title-only');
   const descOnly = boolFlag(args, 'desc-only');
@@ -41,8 +42,12 @@ export async function ls(args: Args): Promise<void> {
     throw new CliError('usage', `Could not understand color '${colorQuery}'. Try a hex value like #ff8800 or a name like orange.`, EXIT.usage);
   }
 
-  const columns = filter ? [resolveColumn(data.columns, filter)] : sortByPosition(data.columns);
-  const showEmpty = boolFlag(args, 'all') || filter !== undefined;
+  const sortedColumns = sortByPosition(data.columns);
+  const includedIds = include.length > 0 ? new Set(include.map((name) => resolveColumn(data.columns, name).id)) : null;
+  const excludedIds = new Set(exclude.map((name) => resolveColumn(data.columns, name).id));
+  let columns = includedIds ? sortedColumns.filter((column) => includedIds.has(column.id)) : sortedColumns;
+  if (excludedIds.size > 0) columns = columns.filter((column) => !excludedIds.has(column.id));
+  const showEmpty = boolFlag(args, 'all') || include.length > 0;
   const names = new Map(data.columns.map((column) => [column.id, column.name]));
   const wanted = new Set(columns.map((column) => column.id));
 
@@ -232,6 +237,8 @@ function defaultColumn(columns: Column[]): Column {
   if (sorted.length === 0) throw new CliError('no_columns', 'This board has no columns.', EXIT.notFound);
   return sorted.find((column) => column.position >= 0) ?? sorted[0]!;
 }
+
+
 
 function dueLabel(card: Card): string {
   return card.due_date ? `due ${card.due_date.slice(0, 10)}` : '';
