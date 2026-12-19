@@ -6,7 +6,7 @@ import { getStore } from '../store/index.js';
 export async function share(args: Args): Promise<void> {
   warnExtraPositionals(args, 0);
   const target = resolveTarget(stringFlag(args, 'board'));
-  const store = getStore(target.backend);
+  const store = await getStore(target.backend);
 
   if (boolFlag(args, 'revoke')) {
     await store.boardRevokeViewToken(target.id, target.password);

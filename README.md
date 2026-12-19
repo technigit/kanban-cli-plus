@@ -11,7 +11,7 @@ npm i -g kanbanthing     # installs the `kbplus` binary
 npx --package=kanbanthing kbplus board    # or run it without installing
 ```
 
-Requires Node 24 or newer (for the built-in `node:sqlite` module).
+Requires Node 20 or newer. Local SQLite boards (`--local`, `KANBAN_BACKEND=local`, or a saved local board) require Node 24+ because they use the built-in `node:sqlite` module.
 
 To work on the CLI itself:
 
@@ -190,7 +190,7 @@ That is for hosted-style boards shared with the web app. For a purely local boar
 
 ## Development
 
-Node 24 is required. The repo ships an `.nvmrc` (`24`), so with nvm:
+Node 24 is required for development in this repo (to build/test the local SQLite backend). The repo ships an `.nvmrc` (`24`), so with nvm:
 
 ```sh
 nvm use            # picks up .nvmrc

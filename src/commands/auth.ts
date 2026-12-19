@@ -18,7 +18,7 @@ export async function login(args: Args): Promise<void> {
   const id = extractBoardId(requirePositional(args, 1, 'board-id|board-url'));
   warnExtraPositionals(args, 1);
   const backend = backendForBoard(id);
-  const store = getStore(backend);
+  const store = await getStore(backend);
 
   const requiresPassword = await store.boardRequiresPassword(id);
   if (requiresPassword === null) throw new CliError('not_found', `No board with id ${id}.`, EXIT.notFound);

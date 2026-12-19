@@ -129,7 +129,7 @@ async function help(args: Args): Promise<void> {
   print(bold('Global flags'));
   print('  --json              print one JSON object to stdout and nothing else');
   print('  --board <ref>       target a saved alias or a board uuid');
-  print('  --local, --remote   force the local SQLite or the hosted backend');
+  print('  --local, --remote   force the local SQLite or the hosted backend (local requires Node 24+)');
   print('  --no-color          disable ANSI colour');
   print('  --help, --version');
   print();
@@ -138,6 +138,7 @@ async function help(args: Args): Promise<void> {
   print('  KANBAN_BACKEND=local|remote, KANBAN_DB (local database path)');
   print('  KANBAN_SUPABASE_URL, KANBAN_SUPABASE_ANON_KEY (self-hosting)');
   print();
+  print(dim('Hosted boards work on Node 20+. Local SQLite requires Node 24+.'));
   print(dim('Docs: https://github.com/tronschell/kanban-cli'));
 }
 

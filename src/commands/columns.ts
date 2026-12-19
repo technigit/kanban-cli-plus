@@ -9,7 +9,7 @@ import type { Column } from '../store/types.js';
 export async function columns(args: Args): Promise<void> {
   warnExtraPositionals(args, 0);
   const target = resolveTarget(stringFlag(args, 'board'));
-  const data = await getStore(target.backend).boardRead(target.id, target.password);
+  const data = await (await getStore(target.backend)).boardRead(target.id, target.password);
   const counts = new Map<string, number>();
   for (const card of data.cards) counts.set(card.column_id, (counts.get(card.column_id) ?? 0) + 1);
 
@@ -36,7 +36,7 @@ async function addColumn(args: Args): Promise<void> {
   const target = resolveTarget(stringFlag(args, 'board'));
   const name = requirePositional(args, 2, 'name');
   warnExtraPositionals(args, 2);
-  const store = getStore(target.backend);
+  const store = await getStore(target.backend);
   const data = await store.boardRead(target.id, target.password);
   const index = intFlag(args, 'position');
   const created: Column = { id: randomUUID(), board_id: target.id, name, position: 0 };
@@ -62,7 +62,7 @@ async function renameColumn(args: Args): Promise<void> {
   const current = requirePositional(args, 2, 'name');
   const next = requirePositional(args, 3, 'new-name');
   warnExtraPositionals(args, 3);
-  const store = getStore(target.backend);
+  const store = await getStore(target.backend);
   const data = await store.boardRead(target.id, target.password);
   const found = resolveColumn(data.columns, current);
   await store.boardSaveColumns(target.id, target.password, [{ ...row(found), name: next }]);
@@ -75,7 +75,7 @@ async function removeColumn(args: Args): Promise<void> {
   const target = resolveTarget(stringFlag(args, 'board'));
   const name = requirePositional(args, 2, 'name');
   warnExtraPositionals(args, 2);
-  const store = getStore(target.backend);
+  const store = await getStore(target.backend);
   const data = await store.boardRead(target.id, target.password);
   const found = resolveColumn(data.columns, name);
   await store.boardSaveColumns(target.id, target.password, [], [found.id]);

@@ -22,7 +22,7 @@ import type { Card, Column } from '../store/types.js';
 export async function ls(args: Args): Promise<void> {
   warnExtraPositionals(args, 0);
   const target = resolveTarget(stringFlag(args, 'board'));
-  const data = await getStore(target.backend).boardRead(target.id, target.password);
+  const data = await (await getStore(target.backend)).boardRead(target.id, target.password);
   const include = [...stringListFlag(args, 'column'), ...stringListFlag(args, 'columns')];
   const exclude = [...stringListFlag(args, 'except'), ...stringListFlag(args, 'exclude')];
   const match = stringFlag(args, 'match');
@@ -100,7 +100,7 @@ export async function add(args: Args): Promise<void> {
   const target = resolveTarget(stringFlag(args, 'board'));
   const title = requirePositional(args, 1, 'title');
   warnExtraPositionals(args, 1);
-  const store = getStore(target.backend);
+  const store = await getStore(target.backend);
   const data = await store.boardRead(target.id, target.password);
   const columnName = stringFlag(args, 'column');
   const column = columnName ? resolveColumn(data.columns, columnName) : defaultColumn(data.columns);
@@ -126,7 +126,7 @@ export async function mv(args: Args): Promise<void> {
   const cardRef = requirePositional(args, 1, 'card');
   const columnRef = requirePositional(args, 2, 'column');
   warnExtraPositionals(args, 2);
-  const store = getStore(target.backend);
+  const store = await getStore(target.backend);
   const data = await store.boardRead(target.id, target.password);
   const card = resolveCard(data.cards, cardRef);
   const column = resolveColumn(data.columns, columnRef);
@@ -151,7 +151,7 @@ export async function edit(args: Args): Promise<void> {
   const target = resolveTarget(stringFlag(args, 'board'));
   const cardRef = requirePositional(args, 1, 'card');
   warnExtraPositionals(args, 1);
-  const store = getStore(target.backend);
+  const store = await getStore(target.backend);
   const data = await store.boardRead(target.id, target.password);
   const card = resolveCard(data.cards, cardRef);
 
@@ -181,7 +181,7 @@ export async function rm(args: Args): Promise<void> {
   const target = resolveTarget(stringFlag(args, 'board'));
   const cardRef = requirePositional(args, 1, 'card');
   warnExtraPositionals(args, 1);
-  const store = getStore(target.backend);
+  const store = await getStore(target.backend);
   const data = await store.boardRead(target.id, target.password);
   const card = resolveCard(data.cards, cardRef);
   await store.boardSaveCards(target.id, target.password, [], [card.id]);
@@ -194,7 +194,7 @@ export async function show(args: Args): Promise<void> {
   const target = resolveTarget(stringFlag(args, 'board'));
   const cardRef = requirePositional(args, 1, 'card');
   warnExtraPositionals(args, 1);
-  const store = getStore(target.backend);
+  const store = await getStore(target.backend);
   const data = await store.boardRead(target.id, target.password);
   const card = resolveCard(data.cards, cardRef);
   const columnName = data.columns.find((column) => column.id === card.column_id)?.name ?? null;

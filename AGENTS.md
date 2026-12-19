@@ -148,7 +148,7 @@ fi
 - Hosted boards expire (1–60 days, set at create time) and are then deleted. Do not use one as durable storage. Local boards never expire unless you pass `--days`.
 - `kbplus column rm` deletes the column's cards too.
 - The board id grants write access to anyone who holds it. Do not paste board ids into shared logs.
-- Local runs need Node 24+ and a writable `~/.kanban` (or `KANBAN_CONFIG_DIR`). The SQLite file is `kanban.db` there; back it up by copying it while no command is running.
+- Remote/hosted usage works on Node 20+ (matching upstream). Local SQLite boards need Node 24+ (built-in `node:sqlite`) and a writable `~/.kanban` (or `KANBAN_CONFIG_DIR`). The SQLite file is `kanban.db` there; back it up by copying it while no command is running.
 - Local boards are invisible to kanbanthing.com and to other machines. `kbplus share` exports a JSON snapshot instead of a URL.
 
 ## Upstream merge checklist

@@ -24,7 +24,7 @@ export async function create(args: Args): Promise<void> {
   const days = resolveDays(args, backend);
   const password = stringFlag(args, 'password') ?? null;
 
-  const id = await getStore(backend).boardCreate(name, password, extraColumns, days);
+  const id = await (await getStore(backend)).boardCreate(name, password, extraColumns, days);
   const alias = stringFlag(args, 'alias') ?? uniqueAlias(slugify(name), readConfig().boards);
   saveBoard(alias, password ? { id, password, backend } : { id, backend });
 
@@ -64,7 +64,7 @@ function resolveDays(args: Args, backend: 'local' | 'remote'): number {
 export async function board(args: Args): Promise<void> {
   warnExtraPositionals(args, 0);
   const target = resolveTarget(stringFlag(args, 'board'));
-  const data = await getStore(target.backend).boardRead(target.id, target.password);
+  const data = await (await getStore(target.backend)).boardRead(target.id, target.password);
   const counts = new Map(data.columns.map((column) => [column.id, 0]));
   for (const card of data.cards) counts.set(card.column_id, (counts.get(card.column_id) ?? 0) + 1);
 
@@ -101,7 +101,7 @@ export async function rename(args: Args): Promise<void> {
   const target = resolveTarget(stringFlag(args, 'board'));
   const name = requirePositional(args, 1, 'name');
   warnExtraPositionals(args, 1);
-  await getStore(target.backend).boardRename(target.id, target.password, name);
+  await (await getStore(target.backend)).boardRename(target.id, target.password, name);
 
   if (isJsonMode()) return printJson({ ok: true, id: target.id, name });
   print(`Renamed to ${bold(name)}.`);
@@ -122,7 +122,7 @@ export async function password(args: Args): Promise<void> {
     next = await promptHidden('New password (empty to remove): ');
   }
 
-  await getStore(target.backend).boardSetPassword(target.id, target.password, next);
+  await (await getStore(target.backend)).boardSetPassword(target.id, target.password, next);
   if (target.alias) {
     saveBoard(
       target.alias,
@@ -138,7 +138,7 @@ export async function password(args: Args): Promise<void> {
 export async function remove(args: Args): Promise<void> {
   warnExtraPositionals(args, 0);
   const target = resolveTarget(stringFlag(args, 'board'));
-  const store = getStore(target.backend);
+  const store = await getStore(target.backend);
   if (!boolFlag(args, 'yes')) {
     if (!process.stdin.isTTY) {
       throw new CliError('confirm_required', 'Refusing to delete without --yes.', EXIT.usage);
